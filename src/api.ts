@@ -378,6 +378,16 @@ export const api = {
         method: 'POST'
       }),
 
+    googleConfig: (): Promise<{ configured: boolean; client_id: string | null }> =>
+      fetchJson<{ configured: boolean; client_id: string | null }>('/api/auth/google/config'),
+
+    loginWithGoogle: (credential: string): Promise<{ access_token: string; token_type: string; user: any }> =>
+      fetchJson<{ access_token: string; token_type: string; user: any }>('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential })
+      }),
+
     getMe: (): Promise<{ authenticated: boolean; user: any; github_connected?: boolean; has_password?: boolean; email_verified?: boolean }> =>
       fetchJson<{ authenticated: boolean; user: any; github_connected?: boolean; has_password?: boolean; email_verified?: boolean }>('/api/auth/me'),
 

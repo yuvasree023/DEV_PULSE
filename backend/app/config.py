@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     GITHUB_CLIENT_SECRET: str = ""
     GITHUB_REDIRECT_URI: str = ""
 
+    # Google Sign-In (ID token verification)
+    GOOGLE_CLIENT_ID: str = ""
+
     # Security & User Sessions
     JWT_SECRET: str = ""
     JWT_ALGORITHM: str = "HS256"

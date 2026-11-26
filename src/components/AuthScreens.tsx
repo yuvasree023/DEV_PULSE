@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
 import { Github, ShieldCheck, ArrowRight, FolderGit2 } from 'lucide-react';
 
 interface AuthViewProps {
@@ -7,11 +8,58 @@ interface AuthViewProps {
   notice: string;
   onSubmit: (values: { name?: string; email: string; password: string }) => void;
   onSwitch: (view: 'login' | 'signup') => void;
-  onGithub: () => void;
+  onGoogle: (credential: string) => void;
   onForgot: (email: string) => void;
 }
 
-export function LoginView({ busy, error, notice, onSubmit, onSwitch, onGithub, onForgot }: AuthViewProps) {
+declare global { interface Window { google?: any } }
+
+let gisLoading: Promise<void> | null = null;
+function loadGis(): Promise<void> {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  if (!gisLoading) {
+    gisLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { gisLoading = null; reject(new Error('Google script failed to load')); };
+      document.head.appendChild(s);
+    });
+  }
+  return gisLoading;
+}
+
+export function GoogleButton({ onCredential }: { onCredential: (credential: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const cb = useRef(onCredential);
+  cb.current = onCredential;
+  const [state, setState] = useState<'loading' | 'ready' | 'off'>('loading');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const cfg = await api.auth.googleConfig();
+        if (!cfg.configured || !cfg.client_id) { if (alive) setState('off'); return; }
+        await loadGis();
+        if (!alive || !ref.current) return;
+        window.google.accounts.id.initialize({ client_id: cfg.client_id, callback: (r: any) => cb.current(r.credential) });
+        window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 300 });
+        setState('ready');
+      } catch { if (alive) setState('off'); }
+    })();
+    return () => { alive = false; };
+  }, []);
+  return (
+    <div className="dp-google">
+      <div ref={ref} style={{ display: state === 'ready' ? 'flex' : 'none', justifyContent: 'center' }} />
+      {state === 'loading' && <p className="dp-auth-fine">Loading Google sign-in…</p>}
+      {state === 'off' && <p className="dp-auth-fine">Google sign-in is unavailable right now. Use email and password.</p>}
+    </div>
+  );
+}
+
+export function LoginView({ busy, error, notice, onSubmit, onSwitch, onGoogle, onForgot }: AuthViewProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [forgot, setForgot] = useState(false);
@@ -39,13 +87,14 @@ export function LoginView({ busy, error, notice, onSubmit, onSwitch, onGithub, o
         </form>
       )}
       <p className="dp-auth-switch">New to DevPulse? <button type="button" onClick={() => onSwitch('signup')}>Create an account</button></p>
-      <button type="button" className="dp-secondary dp-auth-github" onClick={onGithub} disabled={busy}><Github size={17} />Continue with GitHub</button>
-      <p className="dp-auth-fine"><ShieldCheck size={14} /> Your GitHub stays optional - connect it after logging in.</p>
+      <div className="dp-auth-or"><span>or</span></div>
+      <GoogleButton onCredential={onGoogle} />
+      <p className="dp-auth-fine"><ShieldCheck size={14} /> After logging in you can connect GitHub, VS Code and more.</p>
     </div>
   );
 }
 
-export function SignupView({ busy, error, notice, onSubmit, onSwitch, onGithub }: AuthViewProps) {
+export function SignupView({ busy, error, notice, onSubmit, onSwitch, onGoogle }: AuthViewProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,7 +114,8 @@ export function SignupView({ busy, error, notice, onSubmit, onSwitch, onGithub }
         <button className="dp-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}<ArrowRight size={18} /></button>
       </form>
       <p className="dp-auth-switch">Already have an account? <button type="button" onClick={() => onSwitch('login')}>Log in</button></p>
-      <button type="button" className="dp-secondary dp-auth-github" onClick={onGithub} disabled={busy}><Github size={17} />Continue with GitHub</button>
+      <div className="dp-auth-or"><span>or</span></div>
+      <GoogleButton onCredential={onGoogle} />
       <p className="dp-auth-fine"><ShieldCheck size={14} /> Passwords are stored hashed - never readable, never shared.</p>
     </div>
   );

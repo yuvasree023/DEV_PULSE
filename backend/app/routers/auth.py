@@ -27,6 +27,8 @@ from app.services.auth import (
     authenticate_email_user,
     link_github_to_user,
     add_email_password_to_user,
+    verify_google_id_token,
+    upsert_google_user,
 )
 from app.services.passwords import validate_password_strength, hash_password
 from app.services.emailer import email_configured, send_email
@@ -274,6 +276,24 @@ def login_with_email(req: EmailLoginRequest, response: Response, db: Session = D
     user = authenticate_email_user(db, req.email, req.password)
     if not user:
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    return issue_session_response(user, response)
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str = Field(..., description="Google Sign-In ID token")
+
+
+@router.get("/google/config", summary="Google sign-in client ID (public)")
+def google_config():
+    return {"configured": bool(settings.GOOGLE_CLIENT_ID), "client_id": settings.GOOGLE_CLIENT_ID or None}
+
+
+@router.post("/google", summary="Sign in or sign up with Google")
+async def login_with_google(req: GoogleLoginRequest, response: Response, db: Session = Depends(get_db)):
+    """Verifies the Google ID token and signs the user in. GitHub stays a separate step."""
+    ensure_persistent_writes()
+    claims = await verify_google_id_token(req.credential)
+    user = upsert_google_user(db, claims)
     return issue_session_response(user, response)
 
 

@@ -84,3 +84,7 @@
 .dp-account-form input { border: 1px solid #e2e8f0; border-radius: 8px; padding: 11px 13px; font-size: 13px; font-family: 'DM Sans', sans-serif; background: #fff; color: #0f172a; }
 .dp-account-form input:focus { outline: none; border-color: #2563eb; }
 .dp-account-form .dp-primary { margin-top: 18px; align-self: flex-start; }
+
+.dp-auth-or { display:flex; align-items:center; gap:12px; margin:18px 0 12px; color:#8a94a6; font-size:12px; }
+.dp-auth-or::before,.dp-auth-or::after { content:''; flex:1; height:1px; background:rgba(138,148,166,.3); }
+.dp-google { display:flex; flex-direction:column; align-items:center; min-height:44px; }

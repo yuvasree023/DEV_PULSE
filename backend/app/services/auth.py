@@ -424,3 +424,66 @@ def link_github_to_user(
     db.commit()
     db.refresh(user)
     return user
+
+
+async def verify_google_id_token(credential: str) -> Dict[str, Any]:
+    """Verifies a Google Sign-In ID token with Google and returns its claims.
+
+    The token must be issued for this app's client ID and carry a verified email.
+    """
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google sign-in is not set up yet.")
+    if not credential or len(credential) > 4096:
+        raise HTTPException(status_code=400, detail="Google sign-in response was missing.")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": credential})
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Could not reach Google to verify the sign-in. Please try again.")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Google sign-in could not be verified.")
+    claims = resp.json()
+    if claims.get("aud") != settings.GOOGLE_CLIENT_ID or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Google sign-in could not be verified.")
+    if str(claims.get("email_verified")).lower() != "true" or not claims.get("email"):
+        raise HTTPException(status_code=401, detail="Your Google email is not verified.")
+    return claims
+
+
+def upsert_google_user(db: Session, claims: Dict[str, Any]) -> User:
+    """Finds the account for a verified Google email, or creates one.
+
+    A Google-verified email is proof of control of that address, so it signs in to
+    the existing DevPulse account with that email (no duplicate is created).
+    """
+    email_norm = claims["email"].strip().lower()
+    now = datetime.now(timezone.utc)
+    user = db.query(User).filter(User.email == email_norm).first()
+    if user:
+        if not user.email_verified:
+            user.email_verified = True
+        if not user.avatar_url and claims.get("picture"):
+            user.avatar_url = claims["picture"]
+        if not user.name and claims.get("name"):
+            user.name = claims["name"]
+        user.updated_at = now
+        db.commit()
+        db.refresh(user)
+        return user
+    user = User(
+        github_id=None,
+        username=email_norm,
+        email=email_norm,
+        name=(claims.get("name") or email_norm.split("@")[0]),
+        avatar_url=claims.get("picture") or "",
+        bio="",
+        company="",
+        password_hash=None,
+        email_verified=True,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
