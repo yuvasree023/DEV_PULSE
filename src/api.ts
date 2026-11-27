@@ -142,6 +142,8 @@ export const api = {
   deleteActivitySessions: (): Promise<{ deleted: number }> =>
     fetchJson<{ deleted: number }>('/api/activity/sessions', { method: 'DELETE' }),
 
+  exportMyData: (): Promise<any> => fetchJson<any>('/api/activity/export'),
+
   checkHealth: (): Promise<{ status: string }> => fetchJson<{ status: string }>('/health'),
 
   checkServerHealthWithRetry,

@@ -8,6 +8,22 @@ export function PrivacyView() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const handleExport = async () => {
+    setError(null);
+    try {
+      const data = await api.exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'devpulse-my-data.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setResult('Your data was downloaded as devpulse-my-data.json.');
+    } catch {
+      setError('Could not export right now. Make sure you are signed in, then try again.');
+    }
+  };
+
   const handleDelete = async () => {
     setDeleting(true);
     setResult(null);
@@ -79,6 +95,16 @@ export function PrivacyView() {
           <li>Revoke the DevPulse OAuth app anytime at GitHub &rarr; Settings &rarr; Applications.</li>
           <li>In the editor, run "DevPulse: Sign Out" to stop tracking and clear the stored session.</li>
         </ul>
+
+        <div className="pt-2 border-t border-slate-100 space-y-2">
+          <p className="text-sm text-slate-600">Download a copy of everything stored about you (account name, email and coding sessions).</p>
+          <button
+            onClick={handleExport}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+          >
+            Download my data
+          </button>
+        </div>
 
         <div className="pt-2 border-t border-slate-100 space-y-2">
           <p className="text-sm text-slate-600">

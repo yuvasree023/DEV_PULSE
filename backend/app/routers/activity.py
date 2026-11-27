@@ -163,3 +163,38 @@ def delete_sessions(db: Session = Depends(get_db), user: User = Depends(get_curr
     db.commit()
     logger.info("Deleted %s coding sessions for user %s", deleted, user.id)
     return {"deleted": deleted}
+
+
+def build_export(user, sessions) -> dict:
+    """Plain-data copy of everything DevPulse stores about a user. No secrets or tokens."""
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {
+            "id": user.id,
+            "name": getattr(user, "name", None),
+            "email": getattr(user, "email", None),
+        },
+        "coding_sessions": [
+            {
+                "project": s.project,
+                "language": s.language,
+                "editor": s.editor,
+                "started_at": s.started_at.isoformat() if s.started_at else None,
+                "ended_at": s.ended_at.isoformat() if s.ended_at else None,
+                "duration_seconds": s.duration_seconds,
+                "label": s.label,
+            }
+            for s in sessions
+        ],
+    }
+
+
+@router.get("/export", summary="Download all of your own stored data as JSON")
+def export_my_data(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    rows = (
+        db.query(CodingSession)
+        .filter(CodingSession.user_id == user.id)
+        .order_by(CodingSession.started_at.desc())
+        .all()
+    )
+    return build_export(user, rows)
